@@ -53,6 +53,7 @@ function buildPane() {
   wrap.className = "table-wrap";
   const table = document.createElement("arcgis-feature-table");
   table.setAttribute("hide-selection-column", "");
+  table.setAttribute("hide-header", "");
   wrap.appendChild(table);
 
   body.append(bar, wrap);

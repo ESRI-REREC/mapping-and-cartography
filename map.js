@@ -16,7 +16,6 @@ import FeatureLayer from "https://js.arcgis.com/4.31/@arcgis/core/layers/Feature
 import GroupLayer from "https://js.arcgis.com/4.31/@arcgis/core/layers/GroupLayer.js";
 import Graphic from "https://js.arcgis.com/4.31/@arcgis/core/Graphic.js";
 import esriId from "https://js.arcgis.com/4.31/@arcgis/core/identity/IdentityManager.js";
-import esriRequest from "https://js.arcgis.com/4.31/@arcgis/core/request.js";
 
 const CFG = window.APP_CONFIG;
 const $ = (id) => document.getElementById(id);
@@ -239,20 +238,28 @@ function projectBaseName() {
   return (base || "project") + "_design";
 }
 
-/** Download the fixed portal project package (config.mapPackageItemId) and save
- * it as Project_Design.ppkx (the same package + name for every project). */
+/** Download the fixed portal project package as Project_Design.ppkx (same
+ * package + name for every project). Goes through the token server, which
+ * fetches the item with its server-held token + matching referer and streams it
+ * back — so the browser needs no portal token (which, being referer-bound,
+ * otherwise triggers a sign-in prompt). */
 async function downloadPackage() {
   const btn = $("download-mapx-btn");
   btn.loading = true;
   try {
-    await Auth.valid(); // ensure a fresh token is registered before the request
-    const dataUrl = `${CFG.portalUrl}/sharing/rest/content/items/${CFG.mapPackageItemId}/data`;
+    const url =
+      `${CFG.serverUrl}/api/project-package` +
+      `?itemId=${encodeURIComponent(CFG.mapPackageItemId)}`;
+    const res = await fetch(url);
+    if (!res.ok) {
+      let message = `Download failed (${res.status}).`;
+      try {
+        message = (await res.json()).error || message;
+      } catch (_) {}
+      throw new Error(message);
+    }
 
-    // Go through the SDK so the referer-bound token is attached exactly the way
-    // the (working) layer reads are — a raw fetch gets a 498 (invalid token).
-    const response = await esriRequest(dataUrl, { responseType: "blob" });
-    const blob = response.data;
-
+    const blob = await res.blob();
     const objUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = objUrl;
@@ -261,13 +268,9 @@ async function downloadPackage() {
     a.click();
     a.remove();
     URL.revokeObjectURL(objUrl);
-    alertUser("Package ready", `${a.download} downloaded.`, "success");
+    alertUser("Package ready", "Project_Design.ppkx downloaded.", "success");
   } catch (err) {
-    const detail =
-      (err && err.details && err.details.messages && err.details.messages[0]) ||
-      (err && err.message) ||
-      "the package could not be downloaded";
-    alertUser("Download failed", detail, "danger");
+    alertUser("Download failed", err.message, "danger");
   } finally {
     btn.loading = false;
   }
