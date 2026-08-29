@@ -16,6 +16,7 @@ import FeatureLayer from "https://js.arcgis.com/4.31/@arcgis/core/layers/Feature
 import GroupLayer from "https://js.arcgis.com/4.31/@arcgis/core/layers/GroupLayer.js";
 import Graphic from "https://js.arcgis.com/4.31/@arcgis/core/Graphic.js";
 import esriId from "https://js.arcgis.com/4.31/@arcgis/core/identity/IdentityManager.js";
+import esriRequest from "https://js.arcgis.com/4.31/@arcgis/core/request.js";
 
 const CFG = window.APP_CONFIG;
 const $ = (id) => document.getElementById(id);
@@ -244,23 +245,13 @@ async function downloadPackage() {
   const btn = $("download-mapx-btn");
   btn.loading = true;
   try {
-    const token = await Auth.valid();
-    const dataUrl =
-      `${CFG.portalUrl}/sharing/rest/content/items/${CFG.mapPackageItemId}/data` +
-      `?token=${encodeURIComponent(token)}`;
+    await Auth.valid(); // ensure a fresh token is registered before the request
+    const dataUrl = `${CFG.portalUrl}/sharing/rest/content/items/${CFG.mapPackageItemId}/data`;
 
-    const res = await fetch(dataUrl);
-    if (!res.ok) throw new Error(`Download failed (${res.status}).`);
-
-    const blob = await res.blob();
-    // The portal returns a JSON error body (HTTP 200) when the item/token is bad.
-    if ((blob.type || "").includes("application/json")) {
-      let message = "the package could not be downloaded";
-      try {
-        message = (JSON.parse(await blob.text()).error || {}).message || message;
-      } catch (_) {}
-      throw new Error(message);
-    }
+    // Go through the SDK so the referer-bound token is attached exactly the way
+    // the (working) layer reads are — a raw fetch gets a 498 (invalid token).
+    const response = await esriRequest(dataUrl, { responseType: "blob" });
+    const blob = response.data;
 
     const objUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -272,7 +263,11 @@ async function downloadPackage() {
     URL.revokeObjectURL(objUrl);
     alertUser("Package ready", `${a.download} downloaded.`, "success");
   } catch (err) {
-    alertUser("Download failed", err.message, "danger");
+    const detail =
+      (err && err.details && err.details.messages && err.details.messages[0]) ||
+      (err && err.message) ||
+      "the package could not be downloaded";
+    alertUser("Download failed", detail, "danger");
   } finally {
     btn.loading = false;
   }
