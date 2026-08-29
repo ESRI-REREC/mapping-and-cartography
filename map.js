@@ -227,67 +227,8 @@ async function uploadDocument(file) {
 }
 
 /* ------------------------------------------------------------------------ *
- * .mapx download (client-side map exchange document)
+ * .ppkx download (fixed portal project package)
  * ------------------------------------------------------------------------ */
-
-/** Build a starter ArcGIS Pro map-exchange (.mapx) document for this project.
- * References the facility + asset service so a cartographer opens straight into
- * the project's context. Structured JSON — refine the CIM template as needed. */
-function buildMapx() {
-  const name = (attrs.project_name || "Project") + " — Cartography";
-  const layerDef = (nm, url) => ({
-    type: "CIMFeatureLayer",
-    name: nm,
-    uRI: url,
-    featureTable: {
-      type: "CIMFeatureTable",
-      dataConnection: {
-        type: "CIMStandardDataConnection",
-        workspaceConnectionString: "URL=" + url,
-        workspaceFactory: "FeatureService"
-      }
-    }
-  });
-
-  const layerDefinitions = [
-    layerDef("Facility", CFG.facilitiesLayerUrl),
-    layerDef("Survey & Design Assets", CFG.assetsServiceUrl)
-  ];
-
-  return {
-    version: "3.0.0",
-    type: "CIMMapDocument",
-    generatedBy: "Mapping & Cartography (REREC POC)",
-    generatedOn: new Date().toISOString(),
-    project: {
-      project_name: attrs.project_name || null,
-      project_reference_number: attrs.project_reference_number || null,
-      surveyed_by: attrs.surveyed_by || null,
-      survey_approved_by: attrs.survey_approved_by || null,
-      county: attrs.county || null,
-      constituency: attrs.constituency || null,
-      ward: attrs.ward || null
-    },
-    mapDefinition: {
-      type: "CIMMap",
-      name,
-      mapType: "Map",
-      defaultViewpoint: facilityGeometry
-        ? {
-            type: "CIMViewpoint",
-            camera: { x: facilityGeometry.x, y: facilityGeometry.y },
-            targetGeometry: {
-              x: facilityGeometry.x,
-              y: facilityGeometry.y,
-              spatialReference: facilityGeometry.spatialReference
-            }
-          }
-        : null,
-      layers: layerDefinitions.map((l) => l.uRI)
-    },
-    layerDefinitions
-  };
-}
 
 /** Base filename for this project's downloads/uploads: {project_name}_design. */
 function projectBaseName() {
@@ -297,18 +238,44 @@ function projectBaseName() {
   return (base || "project") + "_design";
 }
 
-function downloadMapx() {
-  const doc = buildMapx();
-  const blob = new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = projectBaseName() + ".mapx";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-  alertUser("Map file ready", `${a.download} downloaded.`, "success");
+/** Download the fixed portal project package (config.mapPackageItemId) and save
+ * it as Project_Design.ppkx (the same package + name for every project). */
+async function downloadPackage() {
+  const btn = $("download-mapx-btn");
+  btn.loading = true;
+  try {
+    const token = await Auth.valid();
+    const dataUrl =
+      `${CFG.portalUrl}/sharing/rest/content/items/${CFG.mapPackageItemId}/data` +
+      `?token=${encodeURIComponent(token)}`;
+
+    const res = await fetch(dataUrl);
+    if (!res.ok) throw new Error(`Download failed (${res.status}).`);
+
+    const blob = await res.blob();
+    // The portal returns a JSON error body (HTTP 200) when the item/token is bad.
+    if ((blob.type || "").includes("application/json")) {
+      let message = "the package could not be downloaded";
+      try {
+        message = (JSON.parse(await blob.text()).error || {}).message || message;
+      } catch (_) {}
+      throw new Error(message);
+    }
+
+    const objUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = objUrl;
+    a.download = "Project_Design.ppkx";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(objUrl);
+    alertUser("Package ready", `${a.download} downloaded.`, "success");
+  } catch (err) {
+    alertUser("Download failed", err.message, "danger");
+  } finally {
+    btn.loading = false;
+  }
 }
 
 /* ------------------------------------------------------------------------ *
@@ -415,7 +382,7 @@ async function boot() {
   });
   $("info-panel").addEventListener("calcitePanelClose", () => setInfoOpen(false));
   $("info-reopen").addEventListener("click", () => setInfoOpen(true));
-  $("download-mapx-btn").addEventListener("click", downloadMapx);
+  $("download-mapx-btn").addEventListener("click", downloadPackage);
   wireUpload();
 
   try {

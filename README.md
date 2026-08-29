@@ -14,8 +14,8 @@ Next.js token server in `../server`.
 - **`map.html` + `map.js`** — full-page map centred on the project's facility
   point, with the Survey & Design Assets layers, a basemap gallery, and a left
   info panel (survey details + documents). Two actions:
-  - **Download .mapx** — builds a client-side ArcGIS Pro map-exchange document
-    (JSON) for the project and downloads it as `{project_name}_design.mapx`.
+  - **Download .ppkx** — downloads a fixed ArcGIS Pro project package (the portal
+    item in `config.mapPackageItemId`) saved as `Project_Design.ppkx`.
   - **Upload document** — attaches a PDF, DWG, or image file to the project,
     renamed to `{project_name}_design.<ext>`.
 

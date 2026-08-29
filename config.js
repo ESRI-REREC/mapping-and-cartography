@@ -41,6 +41,10 @@ window.APP_CONFIG = {
 	// Only projects at this implementation stage are listed.
 	designStageWhere: "implementation_status = 'Design'",
 
+	// The "Download .ppkx" button serves this fixed portal item (ArcGIS Pro
+	// project package) to every project, saved as Project_Design.ppkx.
+	mapPackageItemId: "93ac6fcbe9be4733945effdf60e0d1c8",
+
 	// Map view settings (map.html).
 	mapBasemap: "hybrid",
 	mapFallbackCenter: [36.79037290204911, -1.2597187025957526],
