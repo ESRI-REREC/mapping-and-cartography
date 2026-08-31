@@ -300,17 +300,21 @@ async function loadAssetLayers(map) {
   const svc = await res.json();
   if (svc.error) throw new Error(svc.error.message || "Could not read asset layers.");
 
-  const defaults = new Set(CFG.mapDefaultVisibleLayers || []);
+  const hiddenPrefixes = CFG.mapHiddenLayerPrefixes || [];
+  const startsHidden = (name) => hiddenPrefixes.some((p) => String(name).startsWith(p));
+  const renderers = CFG.layerRenderers || {};
   const group = new GroupLayer({ title: "Survey & Design Assets", visibilityMode: "independent" });
   (svc.layers || []).forEach((l) => {
-    group.add(
-      new FeatureLayer({
-        url: CFG.assetsServiceUrl + "/" + l.id,
-        title: l.name,
-        visible: defaults.has(l.name),
-        outFields: ["*"]
-      })
-    );
+    const props = {
+      url: CFG.assetsServiceUrl + "/" + l.id,
+      title: l.name,
+      visible: !startsHidden(l.name),
+      outFields: ["*"]
+    };
+    // Override the service symbology for configured layers (e.g. Proposed HT
+    // Lines → red dashed). Others keep their published renderer.
+    if (renderers[l.name]) props.renderer = renderers[l.name];
+    group.add(new FeatureLayer(props));
   });
   map.add(group);
 }
