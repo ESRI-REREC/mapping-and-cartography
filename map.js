@@ -310,14 +310,21 @@ async function loadAssetLayers(map) {
     const props = CFG.assetsItemId
       ? { portalItem: { id: CFG.assetsItemId }, layerId: l.id }
       : { url: CFG.assetsServiceUrl + "/" + l.id };
-    group.add(
-      new FeatureLayer({
-        ...props,
-        title: l.name,
-        visible: !startsHidden(l.name),
-        outFields: ["*"]
+    const layer = new FeatureLayer({
+      ...props,
+      title: l.name,
+      visible: !startsHidden(l.name),
+      outFields: ["*"],
+      popupEnabled: true
+    });
+    // Show a popup of the feature's fields on click. Keep the item's configured
+    // popup if it has one; otherwise auto-generate from the layer's fields.
+    layer
+      .when(() => {
+        if (!layer.popupTemplate) layer.popupTemplate = layer.createPopupTemplate();
       })
-    );
+      .catch(() => {});
+    group.add(layer);
   });
   map.add(group);
 }
@@ -343,12 +350,17 @@ async function centerOnFacility(view, ref) {
   view.graphics.add(
     new Graphic({
       geometry: feature.geometry,
+      attributes: feature.attributes,
       symbol: {
         type: "simple-marker",
         style: "circle",
         size: 14,
         color: [0, 122, 194, 0.9],
         outline: { color: [255, 255, 255], width: 2 }
+      },
+      popupTemplate: {
+        title: attrs.project_name || "Facility",
+        content: `Reference: ${ref}<br>Facility: {name}`
       }
     })
   );
