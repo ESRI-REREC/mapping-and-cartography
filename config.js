@@ -63,16 +63,6 @@ window.APP_CONFIG = {
 	// begins with one of these prefixes (the suggested_* design outputs).
 	mapHiddenLayerPrefixes: ["suggested_"],
 
-	// Per-layer renderer overrides (ArcGIS autocast), keyed by sublayer name.
-	// Layers not listed here keep the service's published symbology. These flow
-	// through to both the map and the legend. Add more entries as needed.
-	layerRenderers: {
-		"Proposed HT Lines": {
-			type: "simple",
-			symbol: { type: "simple-line", color: [230, 0, 0], width: 2, style: "dash" }
-		}
-	},
-
 	// Uploaded document constraints. Accepts PDF, AutoCAD DWG, and image files.
 	// Uploads are renamed to {project_name}_design.<ext> before attaching.
 	attachmentAccept: "application/pdf,.pdf,.dwg,image/*",

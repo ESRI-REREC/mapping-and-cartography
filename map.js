@@ -302,19 +302,18 @@ async function loadAssetLayers(map) {
 
   const hiddenPrefixes = CFG.mapHiddenLayerPrefixes || [];
   const startsHidden = (name) => hiddenPrefixes.some((p) => String(name).startsWith(p));
-  const renderers = CFG.layerRenderers || {};
   const group = new GroupLayer({ title: "Survey & Design Assets", visibilityMode: "independent" });
   (svc.layers || []).forEach((l) => {
-    const props = {
-      url: CFG.assetsServiceUrl + "/" + l.id,
-      title: l.name,
-      visible: !startsHidden(l.name),
-      outFields: ["*"]
-    };
-    // Override the service symbology for configured layers (e.g. Proposed HT
-    // Lines → red dashed). Others keep their published renderer.
-    if (renderers[l.name]) props.renderer = renderers[l.name];
-    group.add(new FeatureLayer(props));
+    // No client-side renderer override — each sublayer uses the symbology
+    // configured on the service (inherited by every map/app).
+    group.add(
+      new FeatureLayer({
+        url: CFG.assetsServiceUrl + "/" + l.id,
+        title: l.name,
+        visible: !startsHidden(l.name),
+        outFields: ["*"]
+      })
+    );
   });
   map.add(group);
 }
