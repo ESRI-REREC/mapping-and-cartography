@@ -39,6 +39,10 @@ window.APP_CONFIG = {
 	// view and toggled through the layer list.
 	assetsServiceUrl:
 		"https://development.esriea.com/server/rest/services/Hosted/Survey_and_Design_Assets/FeatureServer",
+	// The portal ITEM for that service. Sublayers are loaded from the item (not
+	// the raw service url) so they inherit the symbology saved on the item's
+	// visualization — the FeatureServer's own drawingInfo is the plain default.
+	assetsItemId: "10ee7f0af04f49288240eb8a1c12a6f5",
 
 	// Token server (../server). Holds the credentials, exposes GET /api/token.
 	// The token is referer-bound — serve these pages from the matching origin

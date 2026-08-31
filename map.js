@@ -304,11 +304,15 @@ async function loadAssetLayers(map) {
   const startsHidden = (name) => hiddenPrefixes.some((p) => String(name).startsWith(p));
   const group = new GroupLayer({ title: "Survey & Design Assets", visibilityMode: "independent" });
   (svc.layers || []).forEach((l) => {
-    // No client-side renderer override — each sublayer uses the symbology
-    // configured on the service (inherited by every map/app).
+    // Load each sublayer FROM THE PORTAL ITEM (not the raw service url) so it
+    // inherits the symbology saved on the item's visualization. The item id is
+    // configured; otherwise fall back to the service url (plain default).
+    const props = CFG.assetsItemId
+      ? { portalItem: { id: CFG.assetsItemId }, layerId: l.id }
+      : { url: CFG.assetsServiceUrl + "/" + l.id };
     group.add(
       new FeatureLayer({
-        url: CFG.assetsServiceUrl + "/" + l.id,
+        ...props,
         title: l.name,
         visible: !startsHidden(l.name),
         outFields: ["*"]
