@@ -27,9 +27,21 @@ view's `objectid`. Attachments are written to the **base `electrification_projec
 layer** feature (which has `hasAttachments = true`), matched by
 `project_reference_number` — the view itself is read-only display.
 
-## Running
+## Sign-in (OAuth)
 
-The token is **referer-bound** to the server's `ARCGIS_REFERER` (the deployed
-server binds to `http://localhost:3000`), so **serve these pages from that same
-origin** for secured reads *and* the attachment upload to succeed. Point
-`config.js` `serverUrl` at your token server. See `../server/README.md`.
+Unlike the sibling apps, this UI uses **named-user sign-in** (`oauth.js`) rather
+than the shared token server: the user logs in with their own ArcGIS portal
+account, and the **Design table is scoped to their tasks** —
+`implementation_status = 'Design' AND design_completion_date IS NULL AND
+designed_by = '<username>'`. Because OAuth tokens aren't referer-bound, the app
+(and its attachment downloads) work from any **registered** origin.
+
+Setup:
+
+1. Register a **browser** app in the portal (Content → New item → Application →
+   *Register*, or Portal settings) whose **redirect URIs** include this app's
+   serving origin (e.g. `http://localhost:3000`).
+2. Put its **App ID** in `config.js` → `oauthAppId`.
+3. Designers sign in with accounts that have **read + edit** access to the
+   layers; `designed_by` must hold their **portal username** (the coded-value
+   domain on the view uses usernames as codes) for the filter to match.

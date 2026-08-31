@@ -13,6 +13,13 @@ window.APP_CONFIG = {
 	portalUrl: "https://development.esriea.com/portal",
 	serverRestUrl: "https://development.esriea.com/server/rest/services",
 
+	// OAuth 2.0 app id (client_id) for named-user sign-in. Register a *browser*
+	// app in the portal (Content → New item → Application → Register, or Portal
+	// settings) whose redirect URIs include this app's serving origin(s), then
+	// paste its App ID here. Sign-in identifies the user; the Design table is
+	// filtered to their tasks (designed_by = <username>).
+	oauthAppId: "pi2SVsyvcepvOgLt",
+
 	// Joined Projects × Facilities view (non-spatial). Source for the table and
 	// the detail/map info panels. Its own `objectid` keys the map lookup.
 	viewLayerUrl:
@@ -38,19 +45,25 @@ window.APP_CONFIG = {
 	// (the deployed server binds to http://localhost:3000).
 	serverUrl: "https://dev-server-rerec-poc.vercel.app",
 
-	// Only projects at this implementation stage are listed.
-	designStageWhere: "implementation_status = 'Design'",
+	// Design-stage tasks not yet marked complete. (Per-user scoping by designed_by
+	// is pending the sign-in decision — see README / the auth discussion.)
+	designStageWhere:
+		"implementation_status = 'Design' AND design_completion_date IS NULL",
 
-	// The "Download .ppkx" button serves this fixed portal item (ArcGIS Pro
-	// project package) to every project, saved as Project_Design.ppkx.
-	mapPackageItemId: "93ac6fcbe9be4733945effdf60e0d1c8",
+	// The "Go to project package" button opens this portal item page.
+	projectPackageUrl:
+		"https://development.esriea.com/portal/home/item.html?id=12c46f6581c948afb5e527f4a2170c45",
 
 	// Map view settings (map.html).
 	mapBasemap: "hybrid",
 	mapFallbackCenter: [36.79037290204911, -1.2597187025957526],
 	mapFallbackZoom: 12,
 	mapFacilityZoom: 17,
-	mapDefaultVisibleLayers: ["suggested_route", "suggested_toff", "suggested_tx"],
+	mapDefaultVisibleLayers: [
+		"suggested_route",
+		"suggested_toff",
+		"suggested_tx"
+	],
 
 	// Uploaded document constraints. Accepts PDF, AutoCAD DWG, and image files.
 	// Uploads are renamed to {project_name}_design.<ext> before attaching.

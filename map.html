@@ -87,7 +87,11 @@
 				</div>
 
 				<!-- Uploaded documents (project attachments). -->
-				<calcite-block heading="Documents" icon-start="file-pdf" open collapsible>
+				<calcite-block
+					heading="Documents"
+					icon-start="file-pdf"
+					open
+					collapsible>
 					<div id="attach-list" class="attach-list"></div>
 				</calcite-block>
 
@@ -95,16 +99,16 @@
 					<calcite-button
 						width="full"
 						appearance="outline"
-						icon-start="download"
-						id="download-mapx-btn">
-						Download .ppkx
+						icon-start="launch"
+						id="package-btn">
+						Go to project package
 					</calcite-button>
 					<calcite-button
 						width="full"
 						kind="brand"
 						icon-start="upload"
 						id="upload-pdf-btn">
-						Upload document
+						Upload map
 					</calcite-button>
 					<!-- Hidden native file input, triggered by the button above.
 					     Accepts PDF, DWG and image files. -->
@@ -113,6 +117,14 @@
 						type="file"
 						accept="application/pdf,.pdf,.dwg,image/*"
 						hidden />
+					<calcite-button
+						width="full"
+						kind="brand"
+						appearance="solid"
+						icon-start="check-circle"
+						id="complete-btn">
+						Complete
+					</calcite-button>
 				</div>
 			</calcite-panel>
 		</div>
@@ -130,7 +142,6 @@
 		<calcite-scrim id="boot-scrim" loading></calcite-scrim>
 
 		<script src="config.js"></script>
-		<script src="auth.js"></script>
 		<script type="module" src="map.js"></script>
 	</body>
 </html>

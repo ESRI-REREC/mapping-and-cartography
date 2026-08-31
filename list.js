@@ -9,13 +9,14 @@
 
 import esriConfig from "https://js.arcgis.com/4.31/@arcgis/core/config.js";
 import FeatureLayer from "https://js.arcgis.com/4.31/@arcgis/core/layers/FeatureLayer.js";
-import esriId from "https://js.arcgis.com/4.31/@arcgis/core/identity/IdentityManager.js";
+import { ensureSignedIn } from "./oauth.js";
 
 const CFG = window.APP_CONFIG;
 const $ = (id) => document.getElementById(id);
 
 let ctrl = null; // { barEl, chipsEl, tableEl, layer, activeFilters }
 let filterField = null; // column being edited in the shared modal
+let baseWhere = null; // design-stage filter scoped to the signed-in user
 
 /* ------------------------------------------------------------------------ *
  * Table construction
@@ -95,12 +96,16 @@ function buildTableTemplate() {
   };
 }
 
-async function initTable() {
+async function initTable(username) {
+  // Scope the design tasks to the signed-in user's assignments.
+  baseWhere =
+    `${CFG.designStageWhere} AND designed_by = '${username.replace(/'/g, "''")}'`;
+
   ctrl.layer = new FeatureLayer({
     url: CFG.viewLayerUrl,
     outFields: ["*"],
     displayField: "project_name",
-    definitionExpression: CFG.designStageWhere
+    definitionExpression: baseWhere
   });
   await ctrl.layer.load();
 
@@ -154,7 +159,7 @@ function clearAllFilters() {
 }
 
 function syncFilters() {
-  const base = CFG.designStageWhere;
+  const base = baseWhere;
   const clauses = Object.entries(ctrl.activeFilters).map(
     ([f, v]) => `UPPER(${f}) LIKE UPPER('%${v.replace(/'/g, "''")}%')`
   );
@@ -210,13 +215,13 @@ function alertUser(title, message, kind) {
 async function boot() {
   try {
     esriConfig.portalUrl = CFG.portalUrl;
-    Auth.setIdentityManager(esriId);
-    await Auth.mint();
+    const username = await ensureSignedIn();
+    if (!username) throw new Error("Could not determine the signed-in user.");
 
     await customElements.whenDefined("arcgis-feature-table");
     buildPane();
     wireFilterDialog();
-    await initTable();
+    await initTable(username);
   } catch (err) {
     alertUser("Could not load projects", err.message, "danger");
   } finally {

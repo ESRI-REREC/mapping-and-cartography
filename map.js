@@ -6,16 +6,19 @@
  *   • a closable left panel of survey details (config.detailSections);
  *   • a basemap gallery + every Survey_and_Design_Assets sublayer (layer list);
  *   • the view centred on the Facilities point whose reference_number matches;
- *   • a "Download .mapx" button (client-side map exchange file) and an
- *     "Upload PDF" button that attaches the document to the base project
- *     feature (electrification_projects, matched by project_reference_number).
+ *   • "Go to project package" (opens the portal item), "Upload map" (attaches a
+ *     PDF/DWG/image to the base electrification_projects feature) and "Complete"
+ *     (sets design_completion_date, then returns to the list).
+ *
+ * The user signs in with their portal account (oauth.js); the SDK attaches their
+ * token to every secured request.
  * ------------------------------------------------------------------------- */
 
 import esriConfig from "https://js.arcgis.com/4.31/@arcgis/core/config.js";
 import FeatureLayer from "https://js.arcgis.com/4.31/@arcgis/core/layers/FeatureLayer.js";
 import GroupLayer from "https://js.arcgis.com/4.31/@arcgis/core/layers/GroupLayer.js";
 import Graphic from "https://js.arcgis.com/4.31/@arcgis/core/Graphic.js";
-import esriId from "https://js.arcgis.com/4.31/@arcgis/core/identity/IdentityManager.js";
+import { ensureSignedIn, getServerToken } from "./oauth.js";
 
 const CFG = window.APP_CONFIG;
 const $ = (id) => document.getElementById(id);
@@ -148,10 +151,15 @@ async function loadAttachments() {
       listEl.innerHTML = '<span class="attach-empty">No documents uploaded yet.</span>';
       return;
     }
-    const token = await Auth.valid();
+    const token = await getServerToken();
     items.forEach((att) => {
+      // Build the URL explicitly (att.url isn't reliably resolved in this SDK
+      // build): {layer}/{objectId}/attachments/{attachmentId}?token=…
+      const url =
+        `${CFG.projectsLayerUrl}/${projectOid}/attachments/${att.id}` +
+        `?token=${encodeURIComponent(token)}`;
       const a = document.createElement("a");
-      a.href = att.url + "?token=" + encodeURIComponent(token);
+      a.href = url;
       a.target = "_blank";
       a.rel = "noopener";
       a.textContent = att.name || `Attachment ${att.id}`;
@@ -227,10 +235,10 @@ async function uploadDocument(file) {
 }
 
 /* ------------------------------------------------------------------------ *
- * .ppkx download (fixed portal project package)
+ * Project package + uploads
  * ------------------------------------------------------------------------ */
 
-/** Base filename for this project's downloads/uploads: {project_name}_design. */
+/** Base filename for this project's uploads: {project_name}_design. */
 function projectBaseName() {
   const base = (attrs.project_name || "project")
     .replace(/[^A-Za-z0-9]+/g, "_")
@@ -238,39 +246,45 @@ function projectBaseName() {
   return (base || "project") + "_design";
 }
 
-/** Download the fixed portal project package as Project_Design.ppkx (same
- * package + name for every project). Goes through the token server, which
- * fetches the item with its server-held token + matching referer and streams it
- * back — so the browser needs no portal token (which, being referer-bound,
- * otherwise triggers a sign-in prompt). */
-async function downloadPackage() {
-  const btn = $("download-mapx-btn");
+/** Open the project package's portal item page (config.projectPackageUrl). */
+function goToPackage() {
+  if (CFG.projectPackageUrl) {
+    window.open(CFG.projectPackageUrl, "_blank", "noopener");
+  }
+}
+
+/* ------------------------------------------------------------------------ *
+ * Complete design
+ * ------------------------------------------------------------------------ */
+
+/** Mark the project's design complete: set design_completion_date on the base
+ * electrification_projects record, alert, then return to the list (where the
+ * row drops out — the table excludes rows with a design_completion_date). */
+async function completeDesign() {
+  if (!projectsLayer || projectOid == null) {
+    return alertUser("No project record", "Could not find the project to update.", "danger");
+  }
+  const btn = $("complete-btn");
   btn.loading = true;
   try {
-    const url =
-      `${CFG.serverUrl}/api/project-package` +
-      `?itemId=${encodeURIComponent(CFG.mapPackageItemId)}`;
-    const res = await fetch(url);
-    if (!res.ok) {
-      let message = `Download failed (${res.status}).`;
-      try {
-        message = (await res.json()).error || message;
-      } catch (_) {}
-      throw new Error(message);
+    const result = await projectsLayer.applyEdits({
+      updateFeatures: [
+        {
+          attributes: {
+            [projectsLayer.objectIdField]: projectOid,
+            design_completion_date: Date.now()
+          }
+        }
+      ]
+    });
+    const r = (result.updateFeatureResults || [])[0];
+    if (!r || r.error) {
+      throw new Error((r && r.error && r.error.message) || "update rejected");
     }
-
-    const blob = await res.blob();
-    const objUrl = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = objUrl;
-    a.download = "Project_Design.ppkx";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(objUrl);
-    alertUser("Package ready", "Project_Design.ppkx downloaded.", "success");
+    alertUser("Design completed", `${attrs.project_name} marked as design complete.`, "success");
+    setTimeout(() => (window.location.href = "index.html"), 1200);
   } catch (err) {
-    alertUser("Download failed", err.message, "danger");
+    alertUser("Complete failed", err.message, "danger");
   } finally {
     btn.loading = false;
   }
@@ -281,7 +295,7 @@ async function downloadPackage() {
  * ------------------------------------------------------------------------ */
 
 async function loadAssetLayers(map) {
-  const token = await Auth.valid();
+  const token = await getServerToken();
   const res = await fetch(CFG.assetsServiceUrl + "?f=json&token=" + encodeURIComponent(token));
   const svc = await res.json();
   if (svc.error) throw new Error(svc.error.message || "Could not read asset layers.");
@@ -380,7 +394,8 @@ async function boot() {
   });
   $("info-panel").addEventListener("calcitePanelClose", () => setInfoOpen(false));
   $("info-reopen").addEventListener("click", () => setInfoOpen(true));
-  $("download-mapx-btn").addEventListener("click", downloadPackage);
+  $("package-btn").addEventListener("click", goToPackage);
+  $("complete-btn").addEventListener("click", completeDesign);
   wireUpload();
 
   try {
@@ -388,8 +403,7 @@ async function boot() {
     if (oid == null) throw new Error("No project id in the URL (?oid=…).");
 
     esriConfig.portalUrl = CFG.portalUrl;
-    Auth.setIdentityManager(esriId);
-    await Auth.mint();
+    await ensureSignedIn();
 
     attrs = await fetchProject(oid);
     renderInfo();
