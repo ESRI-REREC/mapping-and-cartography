@@ -1,10 +1,12 @@
 /* ---------------------------------------------------------------------------
- * list.js — the Design-stage project list (ES module).
+ * page.js — shared engine for the designer workflow pages.
  *
- * Renders an <arcgis-feature-table> over the joined Projects × Facilities view,
- * filtered to implementation_status = 'Design' (config.designStageWhere). Adds
- * per-column filters surfaced as removable chips (same UX as the survey app).
- * Clicking a row opens the map view (map.html?oid=<view objectid>).
+ * Each stage is its own page (pending/completed/approved .html + a tiny .js
+ * that calls initPage("<id>")). This module renders that page's
+ * <arcgis-feature-table> over the joined Projects × Facilities view, filtered
+ * by the page's base where-clause (config.pages) AND scoped to the signed-in
+ * designer (designed_by = <username>), with per-column filters. Clicking a row
+ * opens the map view (map.html?oid=<view objectid>).
  * ------------------------------------------------------------------------- */
 
 import esriConfig from "https://js.arcgis.com/4.31/@arcgis/core/config.js";
@@ -14,16 +16,28 @@ import { ensureSignedIn } from "./oauth.js";
 const CFG = window.APP_CONFIG;
 const $ = (id) => document.getElementById(id);
 
+let pageId = null;
+let page = null; // the config.pages entry for this page
 let ctrl = null; // { barEl, chipsEl, tableEl, layer, activeFilters }
-let filterField = null; // column being edited in the shared modal
-let baseWhere = null; // design-stage filter scoped to the signed-in user
+let filterField = null;
+let baseWhere = null; // page.where scoped to the signed-in user
+
+function pageConfig(id) {
+  const p = (CFG.pages || []).find((x) => x.id === id);
+  if (!p) throw new Error(`Unknown page "${id}".`);
+  return p;
+}
+
+function columnsFor() {
+  return page.columns || [];
+}
 
 /* ------------------------------------------------------------------------ *
  * Table construction
  * ------------------------------------------------------------------------ */
 
 function buildPane() {
-  const host = $("pane-design");
+  const host = $("pane-" + pageId);
 
   const body = document.createElement("div");
   body.className = "pane-body";
@@ -63,10 +77,9 @@ function buildPane() {
   ctrl = { barEl: bar, chipsEl: chips, tableEl: table, layer: null, activeFilters: {} };
 }
 
-/** Column templates. Text columns get Filter… / Clear filter in their ⋯ menu. */
 function buildTableTemplate() {
   return {
-    columnTemplates: CFG.tableColumns.map((c) => {
+    columnTemplates: columnsFor().map((c) => {
       const template = {
         type: "field",
         fieldName: c.field,
@@ -97,12 +110,11 @@ function buildTableTemplate() {
 }
 
 async function initTable(username) {
-  // Scope the design tasks to the signed-in user's assignments.
-  baseWhere =
-    `${CFG.designStageWhere} AND designed_by = '${username.replace(/'/g, "''")}'`;
+  // Scope the page's designs to the signed-in designer.
+  baseWhere = `${page.where} AND designed_by = '${username.replace(/'/g, "''")}'`;
 
   ctrl.layer = new FeatureLayer({
-    url: CFG.viewLayerUrl,
+    url: CFG.projectsLayerUrl,
     outFields: ["*"],
     displayField: "project_name",
     definitionExpression: baseWhere
@@ -115,7 +127,8 @@ async function initTable(username) {
   ctrl.tableEl.addEventListener("arcgisCellClick", (event) => {
     const oid = objectIdFromCellEvent(event);
     if (oid == null) return;
-    window.location.href = "map.html?oid=" + encodeURIComponent(oid);
+    const mode = page.readonlyMap ? "readonly" : "full";
+    window.location.href = "map.html?oid=" + encodeURIComponent(oid) + "&mode=" + mode;
   });
 }
 
@@ -173,7 +186,7 @@ function renderChips() {
   const entries = Object.entries(ctrl.activeFilters);
   ctrl.barEl.hidden = entries.length === 0;
   entries.forEach(([field, value]) => {
-    const col = CFG.tableColumns.find((c) => c.field === field);
+    const col = columnsFor().find((c) => c.field === field);
     const chip = document.createElement("calcite-chip");
     chip.setAttribute("closable", "");
     chip.setAttribute("scale", "s");
@@ -229,8 +242,13 @@ async function boot() {
   }
 }
 
-if (document.readyState === "loading") {
-  window.addEventListener("DOMContentLoaded", boot);
-} else {
-  boot();
+/** Entry point each page calls. */
+export function initPage(id) {
+  pageId = id;
+  page = pageConfig(id);
+  if (document.readyState === "loading") {
+    window.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
 }

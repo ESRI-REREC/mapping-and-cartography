@@ -20,13 +20,9 @@ window.APP_CONFIG = {
 	// filtered to their tasks (designed_by = <username>).
 	oauthAppId: "pi2SVsyvcepvOgLt",
 
-	// Joined Projects × Facilities view (non-spatial). Source for the table and
-	// the detail/map info panels. Its own `objectid` keys the map lookup.
-	viewLayerUrl:
-		"https://development.esriea.com/server/rest/services/Hosted/Electrification_Projects_and_Facilities/FeatureServer/0",
-
-	// Base Projects table. Uploaded PDFs are attached to this layer's feature
-	// (matched by project_reference_number). hasAttachments = true.
+	// Base Projects table — source for the tables + detail/map panels, and the
+	// target for edits/attachments. (The joined view was removed; county /
+	// constituency / ward are facility fields and no longer shown here.)
 	projectsLayerUrl:
 		"https://development.esriea.com/server/rest/services/Hosted/electrification_projects/FeatureServer/0",
 
@@ -49,11 +45,6 @@ window.APP_CONFIG = {
 	// (the deployed server binds to http://localhost:3000).
 	serverUrl: "https://dev-server-rerec-poc.vercel.app",
 
-	// Design-stage tasks not yet marked complete. (Per-user scoping by designed_by
-	// is pending the sign-in decision — see README / the auth discussion.)
-	designStageWhere:
-		"implementation_status = 'Design' AND design_completion_date IS NULL",
-
 	// The "Go to project package" button opens this portal item page.
 	projectPackageUrl:
 		"https://development.esriea.com/portal/home/item.html?id=12c46f6581c948afb5e527f4a2170c45",
@@ -72,23 +63,74 @@ window.APP_CONFIG = {
 	attachmentAccept: "application/pdf,.pdf,.dwg,image/*",
 	attachmentMaxMB: 25,
 
-	/* Table columns, in order. implementation_status is deliberately omitted
-	 * (every row is Design). Clicking a row opens the map (map.html?oid=…). */
-	tableColumns: [
-		{ field: "project_name", label: "Project Name", width: 200 },
-		{ field: "project_reference_number", label: "Reference No.", width: 150 },
-		{ field: "survey_approved_by", label: "Survey Approved By", width: 170 },
-		{ field: "surveyed_by", label: "Surveyed By", width: 150 },
+	/* Workflow pages, all scoped to the signed-in designer (page.js appends
+	 * `designed_by = '<username>'` to each `where`). Column filters AND on top.
+	 * Every row opens the map (map.html?oid=…). */
+	pages: [
 		{
-			field: "survey_approved_date",
-			label: "Survey Approved",
-			width: 150,
-			filterable: false,
-			dateFormat: "short-date"
+			id: "pending",
+			// My designs not yet completed.
+			where: "implementation_status = 'Design' AND design_completion_date IS NULL",
+			columns: [
+				{ field: "project_name", label: "Project Name", width: 200 },
+				{ field: "project_reference_number", label: "Reference No.", width: 150 },
+				{ field: "survey_approved_by", label: "Survey Approved By", width: 170 },
+				{ field: "surveyed_by", label: "Surveyed By", width: 150 },
+				{
+					field: "survey_approved_date",
+					label: "Survey Approved",
+					width: 150,
+					filterable: false,
+					dateFormat: "short-date"
+				}
+			]
 		},
-		{ field: "county", label: "County", width: 130 },
-		{ field: "constituency", label: "Constituency", width: 150 },
-		{ field: "ward", label: "Ward", width: 150 }
+		{
+			id: "completed",
+			readonlyMap: true, // map opens without the Complete/Upload/package actions
+			// My designs completed, awaiting approval. Adds Design Completed.
+			where:
+				"implementation_status = 'Design' AND design_completion_date IS NOT NULL AND " +
+				"design_approved_date IS NULL",
+			columns: [
+				{ field: "project_name", label: "Project Name", width: 200 },
+				{ field: "project_reference_number", label: "Reference No.", width: 150 },
+				{ field: "survey_approved_by", label: "Survey Approved By", width: 170 },
+				{ field: "surveyed_by", label: "Surveyed By", width: 150 },
+				{
+					field: "survey_approved_date",
+					label: "Survey Approved",
+					width: 150,
+					filterable: false,
+					dateFormat: "short-date"
+				},
+				{
+					field: "design_completion_date",
+					label: "Design Completed",
+					width: 150,
+					filterable: false,
+					dateFormat: "short-date"
+				}
+			]
+		},
+		{
+			id: "approved",
+			readonlyMap: true, // map opens without the Complete/Upload/package actions
+			// My approved designs. Survey fields dropped; approval fields added.
+			where: "implementation_status = 'Design' AND design_approved_date IS NOT NULL",
+			columns: [
+				{ field: "project_name", label: "Project Name", width: 200 },
+				{ field: "project_reference_number", label: "Reference No.", width: 150 },
+				{ field: "design_approved_by", label: "Approved By", width: 150 },
+				{
+					field: "design_approved_date",
+					label: "Approved Date",
+					width: 150,
+					filterable: false,
+					dateFormat: "short-date"
+				}
+			]
+		}
 	],
 
 	/* Collapsible panels shown in the map's side panel. */
@@ -114,12 +156,13 @@ window.APP_CONFIG = {
 			]
 		},
 		{
-			title: "Location",
-			icon: "pin",
+			title: "Design",
+			icon: "pencil",
 			fields: [
-				{ field: "county", label: "County" },
-				{ field: "constituency", label: "Constituency" },
-				{ field: "ward", label: "Ward" }
+				{ field: "designed_by", label: "Designed By" },
+				{ field: "design_instructions", label: "Instructions" },
+				{ field: "design_due_date", label: "Due Date" },
+				{ field: "design_completion_date", label: "Design Completion Date" }
 			]
 		}
 	]

@@ -7,25 +7,31 @@ Next.js token server in `../server`.
 
 ## Screens
 
-- **`index.html` + `list.js`** — table of projects at the **Design** stage
-  (`implementation_status = 'Design'`). Columns: project name, reference number,
+Three list pages share one engine (`page.js`), all **scoped to the signed-in
+designer** (`designed_by = <username>`). `index.html` redirects to `pending.html`.
+
+- **`pending.html`** — my designs not yet completed
+  (`design_completion_date IS NULL`). Columns: project name, reference number,
   survey approved by, surveyed by, survey approved date, county, constituency,
-  ward. Text columns are filterable (⋯ → Filter…). Clicking a row opens the map.
+  ward.
+- **`completed.html`** — my designs completed, awaiting approval. Same columns
+  **plus Design Completed**.
+- **`approved.html`** — my approved designs (`design_approved_date IS NOT NULL`).
+  Survey fields dropped; **Approved By + Approved Date** added.
+
+Text columns are filterable (⋯ → Filter…). Clicking any row opens the map.
+
 - **`map.html` + `map.js`** — full-page map centred on the project's facility
-  point, with the Survey & Design Assets layers, a basemap gallery, and a left
-  info panel (survey details + documents). Two actions:
-  - **Download .ppkx** — downloads a fixed ArcGIS Pro project package (the portal
-    item in `config.mapPackageItemId`) saved as `Project_Design.ppkx`.
-  - **Upload document** — attaches a PDF, DWG, or image file to the project,
-    renamed to `{project_name}_design.<ext>`.
+  point, with the Survey & Design Assets layers, a basemap gallery, a legend, and
+  a left info panel (survey details + documents). Actions: **Go to project
+  package**, **Upload map**, **Complete**. Back returns to the originating list.
 
 ## Data
 
-The table + info panels read the joined **`Electrification_Projects_and_Facilities`**
-view (project fields + the facility's county/constituency/ward), keyed by the
-view's `objectid`. Attachments are written to the **base `electrification_projects`
-layer** feature (which has `hasAttachments = true`), matched by
-`project_reference_number` — the view itself is read-only display.
+The tables + info panels read the **`electrification_projects`** layer directly.
+(The joined Projects × Facilities view was removed; county / constituency / ward
+are facility fields and are no longer shown.) Attachments and edits are written to
+the same layer feature, keyed by its `objectid`.
 
 ## Sign-in (OAuth)
 

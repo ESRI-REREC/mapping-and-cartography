@@ -40,8 +40,15 @@ function getOid() {
   return oid ? Number(oid) : null;
 }
 
+/** "readonly" (from Completed/Approved — no actions) or "full" (default). */
+function getMode() {
+  return new URLSearchParams(window.location.search).get("mode") === "readonly"
+    ? "readonly"
+    : "full";
+}
+
 async function fetchProject(oid) {
-  const layer = new FeatureLayer({ url: CFG.viewLayerUrl, outFields: ["*"] });
+  const layer = new FeatureLayer({ url: CFG.projectsLayerUrl, outFields: ["*"] });
   await layer.load();
   layer.fields.forEach((f) => (fieldTypes[f.name] = f.type));
 
@@ -282,7 +289,7 @@ async function completeDesign() {
       throw new Error((r && r.error && r.error.message) || "update rejected");
     }
     alertUser("Design completed", `${attrs.project_name} marked as design complete.`, "success");
-    setTimeout(() => (window.location.href = "index.html"), 1200);
+    setTimeout(goBack, 1200);
   } catch (err) {
     alertUser("Complete failed", err.message, "danger");
   } finally {
@@ -407,15 +414,25 @@ function alertUser(title, message, kind) {
   el.open = true;
 }
 
+/** Return to the originating list page (or Pending if opened directly). */
+function goBack() {
+  if (window.history.length > 1) window.history.back();
+  else window.location.href = "pending.html";
+}
+
 async function boot() {
-  $("back-btn").addEventListener("click", () => {
-    window.location.href = "index.html";
-  });
+  $("back-btn").addEventListener("click", goBack);
   $("info-panel").addEventListener("calcitePanelClose", () => setInfoOpen(false));
   $("info-reopen").addEventListener("click", () => setInfoOpen(true));
-  $("package-btn").addEventListener("click", goToPackage);
-  $("complete-btn").addEventListener("click", completeDesign);
-  wireUpload();
+
+  // Completed/Approved open read-only: hide the Complete/Upload/package actions.
+  if (getMode() === "readonly") {
+    $("panel-actions").hidden = true;
+  } else {
+    $("package-btn").addEventListener("click", goToPackage);
+    $("complete-btn").addEventListener("click", completeDesign);
+    wireUpload();
+  }
 
   try {
     const oid = getOid();
