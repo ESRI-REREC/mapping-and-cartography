@@ -1,5 +1,5 @@
 /* ---------------------------------------------------------------------------
- * map.js — Design-stage project map view (ES module).
+ * map.js — Cartography-stage project map view (ES module).
  *
  * Opened from a Design-list row (map.html?oid=<view objectid>). Shows a
  * full-page map with:
@@ -8,7 +8,7 @@
  *   • the view centred on the Facilities point whose reference_number matches;
  *   • "Go to project package" (opens the portal item), "Upload map" (attaches a
  *     PDF/DWG/image to the base electrification_projects feature) and "Complete"
- *     (sets design_completion_date, then returns to the list).
+ *     (sets cartography_completion_date, then returns to the list).
  *
  * The user signs in with their portal account (oauth.js); the SDK attaches their
  * token to every secured request.
@@ -217,7 +217,7 @@ async function uploadDocument(file) {
     return alertUser("No project record", "Could not find the project to attach to.", "danger");
   }
 
-  // Store the attachment as {project_name}_design.<ext>, keeping the extension.
+  // Store the attachment as {project_name}_cartography.<ext>, keeping the extension.
   const fileName = projectBaseName() + extensionOf(file.name);
 
   const btn = $("upload-pdf-btn");
@@ -245,12 +245,12 @@ async function uploadDocument(file) {
  * Project package + uploads
  * ------------------------------------------------------------------------ */
 
-/** Base filename for this project's uploads: {project_name}_design. */
+/** Base filename for this project's uploads: {project_name}_cartography. */
 function projectBaseName() {
   const base = (attrs.project_name || "project")
     .replace(/[^A-Za-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "");
-  return (base || "project") + "_design";
+  return (base || "project") + "_cartography";
 }
 
 /** Open the project package's portal item page (config.projectPackageUrl). */
@@ -264,9 +264,9 @@ function goToPackage() {
  * Complete design
  * ------------------------------------------------------------------------ */
 
-/** Mark the project's design complete: set design_completion_date on the base
- * electrification_projects record, alert, then return to the list (where the
- * row drops out — the table excludes rows with a design_completion_date). */
+/** Mark the project's cartography complete: set cartography_completion_date on
+ * the base electrification_projects record, alert, then return to the list (where
+ * the row drops out — the table excludes rows with a cartography_completion_date). */
 async function completeDesign() {
   if (!projectsLayer || projectOid == null) {
     return alertUser("No project record", "Could not find the project to update.", "danger");
@@ -279,7 +279,7 @@ async function completeDesign() {
         {
           attributes: {
             [projectsLayer.objectIdField]: projectOid,
-            design_completion_date: Date.now()
+            cartography_completion_date: Date.now()
           }
         }
       ]
@@ -288,7 +288,7 @@ async function completeDesign() {
     if (!r || r.error) {
       throw new Error((r && r.error && r.error.message) || "update rejected");
     }
-    alertUser("Design completed", `${attrs.project_name} marked as design complete.`, "success");
+    alertUser("Cartography completed", `${attrs.project_name} marked as cartography complete.`, "success");
     setTimeout(goBack, 1200);
   } catch (err) {
     alertUser("Complete failed", err.message, "danger");

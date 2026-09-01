@@ -1,12 +1,12 @@
 /* ---------------------------------------------------------------------------
  * config.js — settings for the Mapping & Cartography UI.
  *
- * Lists projects that have reached the Design stage (implementation_status =
- * 'Design') so a cartographer can pick one up. The table + detail/map panels
- * read the joined Projects × Facilities view (so county/constituency/ward show
- * alongside the survey fields). Attachments (uploaded PDFs) are written to the
- * base electrification_projects layer feature. No credentials in the browser:
- * auth.js fetches a short-lived token from the token server.
+ * Lists projects that have reached the Cartography stage (implementation_status =
+ * 'Cartography') so a cartographer can pick one up. The table + detail/map panels
+ * read the electrification_projects layer directly. Attachments (uploaded maps)
+ * are written to the base electrification_projects layer feature. Sign-in is a
+ * named-user portal account (oauth.js); the table is scoped to the signed-in
+ * cartographer (cartography_by = <username>).
  * ------------------------------------------------------------------------- */
 
 window.APP_CONFIG = {
@@ -16,8 +16,8 @@ window.APP_CONFIG = {
 	// OAuth 2.0 app id (client_id) for named-user sign-in. Register a *browser*
 	// app in the portal (Content → New item → Application → Register, or Portal
 	// settings) whose redirect URIs include this app's serving origin(s), then
-	// paste its App ID here. Sign-in identifies the user; the Design table is
-	// filtered to their tasks (designed_by = <username>).
+	// paste its App ID here. Sign-in identifies the user; the Cartography table is
+	// filtered to their tasks (cartography_by = <username>).
 	oauthAppId: "pi2SVsyvcepvOgLt",
 
 	// Base Projects table — source for the tables + detail/map panels, and the
@@ -59,18 +59,18 @@ window.APP_CONFIG = {
 	mapHiddenLayerPrefixes: ["suggested_"],
 
 	// Uploaded document constraints. Accepts PDF, AutoCAD DWG, and image files.
-	// Uploads are renamed to {project_name}_design.<ext> before attaching.
+	// Uploads are renamed to {project_name}_cartography.<ext> before attaching.
 	attachmentAccept: "application/pdf,.pdf,.dwg,image/*",
 	attachmentMaxMB: 25,
 
-	/* Workflow pages, all scoped to the signed-in designer (page.js appends
-	 * `designed_by = '<username>'` to each `where`). Column filters AND on top.
+	/* Workflow pages, all scoped to the signed-in cartographer (page.js appends
+	 * `cartography_by = '<username>'` to each `where`). Column filters AND on top.
 	 * Every row opens the map (map.html?oid=…). */
 	pages: [
 		{
 			id: "pending",
-			// My designs not yet completed.
-			where: "implementation_status = 'Design' AND design_completion_date IS NULL",
+			// My cartography tasks not yet completed.
+			where: "implementation_status = 'Cartography' AND cartography_completion_date IS NULL",
 			columns: [
 				{ field: "project_name", label: "Project Name", width: 200 },
 				{ field: "project_reference_number", label: "Reference No.", width: 150 },
@@ -88,10 +88,10 @@ window.APP_CONFIG = {
 		{
 			id: "completed",
 			readonlyMap: true, // map opens without the Complete/Upload/package actions
-			// My designs completed, awaiting approval. Adds Design Completed.
+			// My cartography completed, awaiting approval. Adds Cartography Completed.
 			where:
-				"implementation_status = 'Design' AND design_completion_date IS NOT NULL AND " +
-				"design_approved_date IS NULL",
+				"implementation_status = 'Cartography' AND cartography_completion_date IS NOT NULL AND " +
+				"cartography_approval_date IS NULL",
 			columns: [
 				{ field: "project_name", label: "Project Name", width: 200 },
 				{ field: "project_reference_number", label: "Reference No.", width: 150 },
@@ -105,9 +105,9 @@ window.APP_CONFIG = {
 					dateFormat: "short-date"
 				},
 				{
-					field: "design_completion_date",
-					label: "Design Completed",
-					width: 150,
+					field: "cartography_completion_date",
+					label: "Cartography Completed",
+					width: 170,
 					filterable: false,
 					dateFormat: "short-date"
 				}
@@ -116,14 +116,14 @@ window.APP_CONFIG = {
 		{
 			id: "approved",
 			readonlyMap: true, // map opens without the Complete/Upload/package actions
-			// My approved designs. Survey fields dropped; approval fields added.
-			where: "implementation_status = 'Design' AND design_approved_date IS NOT NULL",
+			// My approved cartography. Survey fields dropped; approval fields added.
+			where: "implementation_status = 'Cartography' AND cartography_approval_date IS NOT NULL",
 			columns: [
 				{ field: "project_name", label: "Project Name", width: 200 },
 				{ field: "project_reference_number", label: "Reference No.", width: 150 },
-				{ field: "design_approved_by", label: "Approved By", width: 150 },
+				{ field: "cartography_approved_by", label: "Approved By", width: 150 },
 				{
-					field: "design_approved_date",
+					field: "cartography_approval_date",
 					label: "Approved Date",
 					width: 150,
 					filterable: false,
@@ -156,13 +156,13 @@ window.APP_CONFIG = {
 			]
 		},
 		{
-			title: "Design",
-			icon: "pencil",
+			title: "Cartography",
+			icon: "map",
 			fields: [
-				{ field: "designed_by", label: "Designed By" },
-				{ field: "design_instructions", label: "Instructions" },
-				{ field: "design_due_date", label: "Due Date" },
-				{ field: "design_completion_date", label: "Design Completion Date" }
+				{ field: "cartography_by", label: "Cartographer" },
+				{ field: "cartography_instructions", label: "Instructions" },
+				{ field: "cartography_due_date", label: "Due Date" },
+				{ field: "cartography_completion_date", label: "Cartography Completion Date" }
 			]
 		}
 	]

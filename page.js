@@ -3,10 +3,10 @@
  *
  * Each stage is its own page (pending/completed/approved .html + a tiny .js
  * that calls initPage("<id>")). This module renders that page's
- * <arcgis-feature-table> over the joined Projects × Facilities view, filtered
+ * <arcgis-feature-table> over the electrification_projects layer, filtered
  * by the page's base where-clause (config.pages) AND scoped to the signed-in
- * designer (designed_by = <username>), with per-column filters. Clicking a row
- * opens the map view (map.html?oid=<view objectid>).
+ * cartographer (cartography_by = <username>), with per-column filters. Clicking a
+ * row opens the map view (map.html?oid=<objectid>).
  * ------------------------------------------------------------------------- */
 
 import esriConfig from "https://js.arcgis.com/4.31/@arcgis/core/config.js";
@@ -110,8 +110,8 @@ function buildTableTemplate() {
 }
 
 async function initTable(username) {
-  // Scope the page's designs to the signed-in designer.
-  baseWhere = `${page.where} AND designed_by = '${username.replace(/'/g, "''")}'`;
+  // Scope the page's tasks to the signed-in cartographer.
+  baseWhere = `${page.where} AND cartography_by = '${username.replace(/'/g, "''")}'`;
 
   ctrl.layer = new FeatureLayer({
     url: CFG.projectsLayerUrl,
