@@ -156,6 +156,18 @@ window.APP_CONFIG = {
 			]
 		},
 		{
+			title: "Design Details",
+			icon: "pencil",
+			fields: [
+				{ field: "designed_by", label: "Designed By" },
+				{ field: "design_due_date", label: "Due Date" },
+				{ field: "design_instructions", label: "Instructions" },
+				{ field: "design_completion_date", label: "Design Completion Date" },
+				{ field: "design_approved_by", label: "Design Approved By" },
+				{ field: "design_approved_date", label: "Design Approved Date" }
+			]
+		},
+		{
 			title: "Cartography",
 			icon: "map",
 			fields: [
